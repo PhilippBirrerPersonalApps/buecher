@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="robots" content="noindex">
+  <meta name="referrer" content="no-referrer">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="Bücher">
+  <meta name="theme-color" content="#2b4c7e">
+  <title>Bücher</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png">
+  <link rel="icon" type="image/png" href="icon-192.png">
+  <link rel="stylesheet" href="style.css?v=1.0">
+</head>
+<body>
+  <main id="app">
+    <!-- Liste -->
+    <section id="view-list">
+      <header class="bar">
+        <h1>Bücher</h1>
+        <div class="bar-btns">
+          <button class="icon-btn" id="btn-reload" aria-label="Neu laden">&#x21bb;</button>
+          <button class="icon-btn" id="btn-settings" aria-label="Einstellungen">&#x2699;&#xFE0E;</button>
+        </div>
+      </header>
+      <div class="segmented" id="tabs">
+        <button type="button" data-tab="g">Gelesen</button>
+        <button type="button" data-tab="p">Promoted</button>
+      </div>
+      <div class="tools">
+        <input type="search" id="search" placeholder="Titel, Autor oder Bemerkung suchen" aria-label="Suchen" autocomplete="off">
+        <select id="genre" aria-label="Genre filtern"></select>
+        <button class="primary" id="btn-new">+ Neu</button>
+      </div>
+      <div id="status-list" class="status" role="alert" hidden></div>
+      <div id="list"></div>
+      <button class="link" id="more" hidden></button>
+    </section>
+
+    <!-- Erfassen und ändern -->
+    <section id="view-form" hidden>
+      <header class="bar form-bar">
+        <button type="button" class="link" id="btn-cancel">Abbrechen</button>
+        <h1 id="form-title">Neu</h1>
+        <button type="submit" form="form" class="link strong">Sichern</button>
+      </header>
+      <form id="form" autocomplete="off" novalidate>
+        <button type="button" class="primary wide" id="btn-read">Als gelesen markieren</button>
+        <label>Buchtitel<textarea id="f-titel" rows="2" maxlength="250"></textarea></label>
+        <label for="f-autor">Autor</label>
+        <input type="text" id="f-autor" maxlength="120" aria-describedby="sug-info">
+        <div id="sug" class="sug" hidden></div>
+        <p id="sug-info" class="sr" aria-live="polite"></p>
+        <label>Genre<select id="f-genre"></select></label>
+        <div id="form-g">
+          <label>Gelesen am<input type="date" id="f-datum"></label>
+          <div class="two">
+            <label>Medium<select id="f-medium"></select></label>
+            <label>Sprache<select id="f-sprache"></select></label>
+          </div>
+          <label>Bemerkung<textarea id="f-bemerkung" rows="4" maxlength="5000"></textarea></label>
+        </div>
+        <div id="form-p">
+          <label>Inhalt<textarea id="f-inhalt" rows="6" maxlength="5000"></textarea></label>
+          <label>Stimmen<textarea id="f-stimmen" rows="5" maxlength="5000"></textarea></label>
+          <label>Hinweis<textarea id="f-hinweis" rows="3" maxlength="5000"></textarea></label>
+        </div>
+        <p class="error" id="form-error" role="alert" hidden></p>
+        <button type="submit" class="primary wide">Sichern</button>
+        <button type="button" class="wide danger" id="btn-delete">Löschen</button>
+      </form>
+    </section>
+
+    <!-- Einstellungen -->
+    <section id="view-settings" hidden>
+      <header class="bar form-bar">
+        <button type="button" class="link" id="btn-back">Zurück</button>
+        <h1>Einstellungen</h1><span></span>
+      </header>
+      <span class="lbl">Microsoft-Konto</span>
+      <div class="row-box">
+        <span id="account-name">Nicht angemeldet</span>
+        <button class="link" id="btn-login">Anmelden</button>
+      </div>
+      <label>Excel-Datei auf OneDrive
+        <input type="text" id="s-path" placeholder="Ordner/Buecherliste.xlsx" autocomplete="off" autocapitalize="off" spellcheck="false">
+      </label>
+      <p class="hint">Pfad ab dem OneDrive-Hauptordner.</p>
+      <button class="wide" id="btn-test">Speichern und Verbindung testen</button>
+      <div id="status-settings" class="status" role="alert" hidden></div>
+      <p class="hint center" id="app-version"></p>
+    </section>
+  </main>
+
+  <div id="busy" role="status" aria-label="Bitte warten" hidden><div class="spinner"></div></div>
+
+  <script src="https://cdn.jsdelivr.net/npm/@azure/msal-browser@3.28.1/lib/msal-browser.min.js" integrity="sha384-B5PXeUfgiegchZiX5iMRssMrHd9NfPhFnITob1HyW1CY76udptWpBsniaDsH/+BY" crossorigin="anonymous"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js" integrity="sha384-+mbV2IY1Zk/X1p/nWllGySJSUN8uMs+gUAN10Or95UBH0fpj6GfKgPmgC5EXieXG" crossorigin="anonymous"></script>
+  <script src="config.js?v=1.0"></script>
+  <script src="excel.js?v=1.0"></script>
+  <script src="app.js?v=1.0"></script>
+</body>
+</html>
