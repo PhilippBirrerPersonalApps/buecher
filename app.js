@@ -2,7 +2,7 @@
 (function () {
   "use strict";
 
-  const VERSION = "1.0";
+  const VERSION = "1.1";
   const CFG = Object.assign({ clientId: "", authority: "https://login.microsoftonline.com/consumers" }, window.APP_CONFIG || {});
   const SCOPES = ["User.Read", "Files.ReadWrite"];
   const GRAPH = "https://graph.microsoft.com/v1.0";
@@ -15,10 +15,12 @@
   // Spalten der Excel-Tabellen (Kopfzeile -> Feld)
   const KINDS = {
     g: { name: "Gelesen", table: "tblGelesen",
-      cols: [["Datum", "datum"], ["Buchtitel", "titel"], ["Autor", "autor"], ["Genre", "genre"], ["Bemerkung", "bemerkung"], ["Medium", "medium"], ["Sprache", "sprache"], ["ID", "id"]] },
+      cols: [["Datum", "datum"], ["Buchtitel", "titel"], ["Autor", "autor"], ["Genre", "genre"], ["Bewertung", "bewertung"], ["Bemerkung", "bemerkung"], ["Medium", "medium"], ["Sprache", "sprache"], ["ID", "id"]] },
     p: { name: "Promoted", table: "tblPromoted",
-      cols: [["Buchtitel", "titel"], ["Autor", "autor"], ["Genre", "genre"], ["Inhalt", "inhalt"], ["Stimmen", "stimmen"], ["Hinweis", "hinweis"], ["ID", "id"]] }
+      cols: [["Buchtitel", "titel"], ["Autor", "autor"], ["Genre", "genre"], ["Leserbewertung", "leser"], ["Inhalt", "inhalt"], ["Stimmen", "stimmen"], ["Hinweis", "hinweis"], ["ID", "id"]] }
   };
+  // bewertung: eigene Sterne 1–5; leser: Durchschnitt anderer Leser, z. B. 3.85
+  const NUMBERS = ["bewertung", "leser"];
   const fields = (kind) => KINDS[kind].cols.map((c) => c[1]).filter((k) => k !== "id");
 
   // ---------- Hilfen ----------
@@ -26,6 +28,11 @@
   // Für die Suche: Akzente und Umlaute dürfen fehlen
   const plain = (s) => norm(s).normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/ß/g, "ss");
   const text = (v) => String(v).replace(/\r\n?/g, "\n").trim();
+  // Zahl von 1 bis 5 als Text («3.85»), alles andere wird leer
+  function toStars(v) {
+    const n = Number(String(v).trim().replace(",", "."));
+    return n >= 1 && n <= 5 ? String(n) : "";
+  }
   const EPOCH = Date.UTC(1899, 11, 30);
   function toIso(v) {
     if (v === "" || v == null) return "";
@@ -148,7 +155,7 @@
       table.rows().forEach((v, i) => {
         if (v.every((c) => String(c).trim() === "")) return;
         const e = { _row: i };
-        for (const [, key] of KINDS[kind].cols) e[key] = key === "datum" ? toIso(v[idx[key]]) : text(v[idx[key]]);
+        for (const [, key] of KINDS[kind].cols) e[key] = key === "datum" ? toIso(v[idx[key]]) : NUMBERS.includes(key) ? toStars(v[idx[key]]) : text(v[idx[key]]);
         // In Excel kopierte Zeilen haben dieselbe ID: nur die erste behält sie
         if (seen.has(e.id)) e.id = "";
         if (e.id) seen.add(e.id);
@@ -179,7 +186,7 @@
       const table = f.file.table(KINDS[kind].table);
       const stale = () => Object.assign(new Error("Der Eintrag wurde inzwischen anderswo geändert oder gelöscht. Es wurde nichts überschrieben."), { stale: f });
       const values = {};
-      if (neu) for (const [, key] of KINDS[kind].cols) values[f.idx[kind][key]] = key === "datum" ? toSerial(neu.datum) : neu[key];
+      if (neu) for (const [, key] of KINDS[kind].cols) values[f.idx[kind][key]] = key === "datum" ? toSerial(neu.datum) : NUMBERS.includes(key) && neu[key] ? Number(neu[key]) : neu[key];
       if (!orig) {
         // Beim zweiten Versuch kann der erste doch gespeichert haben: nicht doppelt erfassen
         if (f[kind].some((x) => x.id === neu.id)) return f;
@@ -213,9 +220,9 @@
 
   // ---------- Demo: Beispieldaten nur im Arbeitsspeicher ----------
   const DemoStore = {
-    d: { g: [{ id: "1", datum: "2026-05-01", titel: "Beispielkrimi", autor: "Anna Muster", genre: "Krimi", bemerkung: "Spannend bis zum Schluss", medium: "Kindle", sprache: "DE" },
-      { id: "2", datum: "", titel: "Beispielklassiker", autor: "Beat Beispiel", genre: "Klassiker", bemerkung: "", medium: "", sprache: "" }],
-    p: [{ id: "3", titel: "Beispieltipp", autor: "Anna Muster", genre: "Thriller", inhalt: "Worum es geht.", stimmen: "Leser sind begeistert.", hinweis: "Band 1" }] },
+    d: { g: [{ id: "1", datum: "2026-05-01", titel: "Beispielkrimi", autor: "Anna Muster", genre: "Krimi", bewertung: "4", bemerkung: "Spannend bis zum Schluss", medium: "Kindle", sprache: "DE" },
+      { id: "2", datum: "", titel: "Beispielklassiker", autor: "Beat Beispiel", genre: "Klassiker", bewertung: "", bemerkung: "", medium: "", sprache: "" }],
+    p: [{ id: "3", titel: "Beispieltipp", autor: "Anna Muster", genre: "Thriller", leser: "3.9", inhalt: "Worum es geht.", stimmen: "Leser sind begeistert.", hinweis: "Band 1" }] },
     async load() { return { g: [...this.d.g], p: [...this.d.p] }; },
     async change(kind, orig, neu, from) {
       const l = this.d[kind];
@@ -245,7 +252,7 @@
   const wide = matchMedia("(min-width: 800px)");
   const matches = (kind) => {
     const words = plain(state.search).split(" ").filter(Boolean);
-    return state[kind].filter((e) => { const t = plain(fields(kind).map((k) => (k === "datum" ? fmtDate(e[k]) : e[k])).join(" ")); return words.every((w) => t.includes(w)); });
+    return state[kind].filter((e) => { const t = plain(fields(kind).filter((k) => !NUMBERS.includes(k)).map((k) => (k === "datum" ? fmtDate(e[k]) : e[k])).join(" ")); return words.every((w) => t.includes(w)); });
   };
   const byTitle = (a, b) => a.titel.localeCompare(b.titel, "de");
   const sorted = (kind, list) => list.sort((a, b) => (kind === "g" ? b.datum.localeCompare(a.datum) : 0) || byTitle(a, b));
@@ -278,22 +285,28 @@
     const title = (e) => el("button", { type: "button", class: "open", onclick: () => openForm(kind, e) }, e.titel || "(ohne Titel)");
     const note = (e) => (kind === "g" ? e.bemerkung : [e.inhalt, e.hinweis].filter(Boolean).join("\n"));
     const badge = (t) => (t ? el("span", { class: "badge" }, t) : null);
+    const stars = (e) => {
+      const n = Math.round(Number(e.bewertung));
+      return n ? el("span", { class: "stars", role: "img", "aria-label": n + " von 5 Sternen" }, "★".repeat(n), el("span", { class: "off" }, "★".repeat(5 - n))) : null;
+    };
+    const readers = (e) => (e.leser ? el("span", { class: "readers" }, el("span", { class: "stars" }, "★"), " " + e.leser.replace(".", ",") + " Leser") : null);
+    const trash = (e) => el("button", { type: "button", class: "trash", "aria-label": "«" + e.titel + "» löschen", title: "Löschen", onclick: () => deleteFromList(kind, e) }, trashIcon());
     const date = (e) => (e.datum ? fmtDate(e.datum) : null);
     let node;
     if (!list.length) {
       node = state.loaded ? el("p", { class: "empty" }, state.search || state.genre ? "Keine Bücher gefunden." : "Noch keine Bücher.") : "";
     } else if (wide.matches) {
-      const cols = kind === "g" ? [["Datum", "105px"], ["Buchtitel", "28%"], ["Autor", "17%"], ["Genre", "15%"], ["Bemerkung", ""], ["Medium", "10%"], ["Sprache", "72px"]]
-        : [["Buchtitel", "22%"], ["Autor", "15%"], ["Genre", "13%"], ["Inhalt", ""], ["Hinweis", "20%"]];
+      const cols = kind === "g" ? [["Datum", "100px"], ["Buchtitel", "21%"], ["Autor", "13%"], ["Genre", "125px"], ["Bewertung", "95px"], ["Bemerkung", ""], ["Medium", "85px"], ["Sprache", "68px"], ["", "48px"]]
+        : [["Buchtitel", "22%"], ["Autor", "15%"], ["Genre", "12%"], ["Leser", "90px"], ["Inhalt", ""], ["Hinweis", "20%"], ["", "48px"]];
       const cell = (t) => el("td", null, el("p", { class: "note" }, t));
       node = el("table", null, el("thead", null, el("tr", null, ...cols.map(([t, w]) => el("th", w ? { style: "width:" + w } : null, t)))),
         el("tbody", null, ...list.map((e) => el("tr", null, ...(kind === "g"
-          ? [el("td", null, date(e)), el("td", null, title(e)), el("td", null, e.autor), el("td", null, e.genre), cell(e.bemerkung), cell(e.medium), cell(e.sprache)]
-          : [el("td", null, title(e)), el("td", null, e.autor), el("td", null, e.genre), cell(e.inhalt), cell(e.hinweis)])))));
+          ? [el("td", null, date(e)), el("td", null, title(e)), el("td", null, e.autor), el("td", null, e.genre), el("td", null, stars(e)), cell(e.bemerkung), cell(e.medium), cell(e.sprache), el("td", null, trash(e))]
+          : [el("td", null, title(e)), el("td", null, e.autor), el("td", null, e.genre), el("td", null, readers(e)), cell(e.inhalt), cell(e.hinweis), el("td", null, trash(e))])))));
     } else {
-      node = el("ul", { class: "entries" }, ...list.map((e) => el("li", null, title(e),
+      node = el("ul", { class: "entries" }, ...list.map((e) => el("li", null, el("div", { class: "head" }, title(e), trash(e)),
         e.autor ? el("p", { class: "author" }, e.autor) : null,
-        el("div", { class: "meta" }, badge(e.genre), ...(kind === "g" ? [date(e) && el("span", null, date(e)), e.medium && el("span", null, e.medium), e.sprache && el("span", null, e.sprache)] : [])),
+        el("div", { class: "meta" }, badge(e.genre), ...(kind === "g" ? [stars(e), date(e) && el("span", null, date(e)), e.medium && el("span", null, e.medium), e.sprache && el("span", null, e.sprache)] : [readers(e)])),
         note(e) ? el("p", { class: "note" }, note(e)) : null)));
     }
     $("list").replaceChildren(node);
@@ -304,7 +317,32 @@
     $("more").textContent = `${n} Treffer in «${KINDS[other].name}» anzeigen`;
   }
 
+  function trashIcon() {
+    const NS = "http://www.w3.org/2000/svg";
+    const svg = document.createElementNS(NS, "svg");
+    svg.setAttribute("viewBox", "0 0 24 24"); svg.setAttribute("aria-hidden", "true");
+    const p = document.createElementNS(NS, "path");
+    p.setAttribute("d", "M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5");
+    svg.append(p);
+    return svg;
+  }
+  // Gibt null zurück, wenn man die Rückfrage abbricht, sonst wie change()
+  async function remove(kind, e) {
+    if (busyCount > 0 || !confirm(`«${e.titel}» wirklich aus «${KINDS[kind].name}» löschen?`)) return null;
+    return change(kind, e, null);
+  }
+  async function deleteFromList(kind, e) {
+    const err = await remove(kind, e);
+    if (err) { status("status-list", "Nicht gelöscht: " + err, "err"); window.scrollTo(0, 0); }
+  }
+
   // ---------- Formular ----------
+  // Sterne im Formular: nochmals auf denselben Stern tippen entfernt die Bewertung
+  function setStars(v) {
+    $("f-bewertung").value = v;
+    const n = Math.round(Number(v));
+    [...$("stars").children].forEach((b, i) => { b.classList.toggle("on", i < n); b.setAttribute("aria-pressed", i + 1 === n); });
+  }
   function show(view) {
     state.view = view;
     for (const v of ["list", "form", "settings"]) $("view-" + v).hidden = v !== view;
@@ -325,7 +363,8 @@
     options($("f-genre"), choices(GENRES, "genre", v.genre), "", "Bitte wählen");
     options($("f-medium"), choices(MEDIEN, "medium", v.medium), "", "–");
     options($("f-sprache"), choices(SPRACHEN, "sprache", v.sprache), "", "–");
-    for (const k of fields(kind)) $("f-" + k).value = v[k];
+    for (const k of fields(kind)) $("f-" + k).value = k === "leser" ? v[k].replace(".", ",") : v[k];
+    if (kind === "g") setStars(v.bewertung);
     $("form-title").textContent = from ? "Gelesen" : e ? "Bearbeiten" : "Neu: " + KINDS[kind].name;
     $("btn-delete").hidden = !e;
     $("btn-read").hidden = kind !== "p" || !e;
@@ -348,6 +387,10 @@
     v.titel = v.titel.replace(/\s+/g, " ");
     if (!v.titel) return formError("Bitte einen Buchtitel eingeben.");
     if (!v.genre && !(old && !old.genre)) return formError("Bitte ein Genre wählen.");
+    if (v.leser) {
+      v.leser = toStars(v.leser);
+      if (!v.leser) return formError("Die Leserbewertung muss zwischen 1 und 5 liegen, zum Beispiel 3,9.");
+    }
     if (!old) {
       const dup = ["g", "p"].find((k) => state[k].some((e) => e !== from && plain(e.titel) === plain(v.titel)));
       if (dup && !confirm(`«${v.titel}» steht schon in «${KINDS[dup].name}». Trotzdem erfassen?`)) return;
@@ -362,8 +405,8 @@
   }
   async function deleteEntry() {
     const e = state.editing;
-    if (busyCount > 0 || !e || !confirm(`«${e.titel}» wirklich löschen?`)) return;
-    const err = await change(state.tab, e, null);
+    const err = e ? await remove(state.tab, e) : null;
+    if (err === null) return;
     if (err) return formError("Nicht gelöscht: " + err);
     backToList(true);
   }
@@ -443,6 +486,7 @@
     $("btn-settings").addEventListener("click", openSettings);
     $("btn-back").addEventListener("click", () => show("list"));
     $("btn-cancel").addEventListener("click", cancel);
+    [...$("stars").children].forEach((b, i) => b.addEventListener("click", () => setStars($("f-bewertung").value === String(i + 1) ? "" : String(i + 1))));
     $("btn-read").addEventListener("click", markRead);
     $("form").addEventListener("submit", (e) => { e.preventDefault(); saveForm(); });
     $("btn-delete").addEventListener("click", deleteEntry);

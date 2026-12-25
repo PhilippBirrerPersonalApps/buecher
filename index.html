@@ -14,7 +14,7 @@
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="apple-touch-icon" href="apple-touch-icon.png">
   <link rel="icon" type="image/png" href="icon-192.png">
-  <link rel="stylesheet" href="style.css?v=1.0">
+  <link rel="stylesheet" href="style.css?v=1.1">
 </head>
 <body>
   <main id="app">
@@ -62,9 +62,21 @@
             <label>Medium<select id="f-medium"></select></label>
             <label>Sprache<select id="f-sprache"></select></label>
           </div>
+          <span class="lbl" id="lbl-stars">Meine Bewertung</span>
+          <div class="star-row">
+            <div id="stars" role="group" aria-labelledby="lbl-stars">
+              <button type="button" aria-label="1 Stern">★</button>
+              <button type="button" aria-label="2 Sterne">★</button>
+              <button type="button" aria-label="3 Sterne">★</button>
+              <button type="button" aria-label="4 Sterne">★</button>
+              <button type="button" aria-label="5 Sterne">★</button>
+            </div>
+            <input type="hidden" id="f-bewertung">
+          </div>
           <label>Bemerkung<textarea id="f-bemerkung" rows="4" maxlength="5000"></textarea></label>
         </div>
         <div id="form-p">
+          <label>Leserbewertung (1 bis 5)<input type="text" inputmode="decimal" id="f-leser" maxlength="5" placeholder="z. B. 3,9"></label>
           <label>Inhalt<textarea id="f-inhalt" rows="6" maxlength="5000"></textarea></label>
           <label>Stimmen<textarea id="f-stimmen" rows="5" maxlength="5000"></textarea></label>
           <label>Hinweis<textarea id="f-hinweis" rows="3" maxlength="5000"></textarea></label>
@@ -100,8 +112,8 @@
 
   <script src="https://cdn.jsdelivr.net/npm/@azure/msal-browser@3.28.1/lib/msal-browser.min.js" integrity="sha384-B5PXeUfgiegchZiX5iMRssMrHd9NfPhFnITob1HyW1CY76udptWpBsniaDsH/+BY" crossorigin="anonymous"></script>
   <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js" integrity="sha384-+mbV2IY1Zk/X1p/nWllGySJSUN8uMs+gUAN10Or95UBH0fpj6GfKgPmgC5EXieXG" crossorigin="anonymous"></script>
-  <script src="config.js?v=1.0"></script>
-  <script src="excel.js?v=1.0"></script>
-  <script src="app.js?v=1.0"></script>
+  <script src="config.js?v=1.1"></script>
+  <script src="excel.js?v=1.1"></script>
+  <script src="app.js?v=1.1"></script>
 </body>
 </html>
